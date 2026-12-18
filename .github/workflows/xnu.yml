@@ -11,7 +11,7 @@ on:
         default: DEVELOPMENT
       machine_config:
         description: xnu MACHINE_CONFIG
-        default: SWEET
+        default: MERLIN
       keep_going:
         description: make -k (collect all compile errors in one run)
         default: "true"
@@ -32,7 +32,7 @@ env:
   DXB_SHA: 663906528d1cd5ea8fde7de6f16de73db9511549
   MACOS_VERSION: ${{ inputs.macos_version || '13.5' }}
   KERNEL_CONFIG: ${{ inputs.kernel_config || 'DEVELOPMENT' }}
-  MACHINE_CONFIG: ${{ inputs.machine_config || 'SWEET' }}
+  MACHINE_CONFIG: ${{ inputs.machine_config || 'MERLIN' }}
 
 jobs:
   build:
@@ -51,9 +51,9 @@ jobs:
           git -C dxb checkout -q FETCH_HEAD
           # 12.5-14.3 use the top-level patches dir; ours go next to blacktop's
           cp xnu/patches/*.patch xnu/patches/*.sh dxb/patches/
-          # libfirehose_kernel is built arm64e-only; the SWEET kernel is plain arm64
-          sed -i '' 's/ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"/ARCHS="x86_64 arm64e arm64" VALID_ARCHS="x86_64 arm64e arm64"/' dxb/build.sh
-          grep -c 'VALID_ARCHS="x86_64 arm64e arm64"' dxb/build.sh
+          # libfirehose_kernel is built arm64e-only; the MERLIN kernel is plain arm64
+          sed -i '' 's/ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"/ARCHS="x86_64 arm64" VALID_ARCHS="x86_64 arm64"/' dxb/build.sh
+          grep -c 'VALID_ARCHS="x86_64 arm64"' dxb/build.sh
           ls dxb/patches
 
       - name: Deps
@@ -116,18 +116,16 @@ jobs:
           MAKEFLAGS: ${{ inputs.keep_going == 'false' && '' || '-k' }}
         run: bash build.sh 2>&1 | tee build.log
 
-      - name: Fail if a numbered SWEET patch was silently skipped
+      - name: Fail if a numbered MERLIN patch was silently skipped
         run: |
           # build.sh skips any patch that does not git-apply (upstream
           # leftovers legitimately skip; OUR numbered patches must not).
           # The Build step runs in dxb/ (working-directory), so its tee wrote
           # dxb/build.log; grep there and fail if the log is missing - a
-          # missing log must not read as "nothing skipped" (2026-11-17: this
-          # guard passed vacuously for exactly that reason while 0094 was
-          # being skipped).
+          # missing log must not read as "nothing skipped".
           test -f dxb/build.log || { echo "::error::dxb/build.log missing - cannot verify the patch series applied"; exit 1; }
           if grep -aE 'Skipping patch .*patches/00[0-9]{2}-' dxb/build.log; then
-            echo "::error::A numbered SWEET patch failed to apply - the kernel artifact is missing its changes."
+            echo "::error::A numbered MERLIN patch failed to apply - the kernel artifact is missing its changes."
             exit 1
           fi
           echo "no numbered patch skipped"
